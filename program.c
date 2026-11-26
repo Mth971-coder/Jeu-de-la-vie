@@ -62,5 +62,161 @@ const int START_CELLS[START_COUNT][COORD_DIMENSIONS] = {
     {4, 9}, {5, 10}, {3, 11}, {4, 11}, {5, 11} /* planeur */
 };
 
+/* =====================================================================
+ *                         LOGIQUE DU JEU
+ * ===================================================================== */
+
+int in_bounds(int x, int y) {
+    return x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT;
+}
+
+int cell_cur_state(int world[HEIGHT][WIDTH], int x, int y) {
+    return in_bounds(x, y) && world[y][x] % BASE == ALIVE;
+}
+
+int cell_next_state(int world[HEIGHT][WIDTH], int x, int y) {
+    return world[y][x] / BASE;
+}
+
+void set_alive(int world[HEIGHT][WIDTH], int x, int y) {
+    if (in_bounds(x, y)) world[y][x] = ALIVE;
+}
+
+/* Place la configuration de depart a gauche, puis la copie en miroir a droite
+ * pour que les deux joueurs partent a egalite. */
+void initialize_world(int world[HEIGHT][WIDTH]) {
+    int i, x, y;
+    for (i = 0; i < START_COUNT; i++)
+        set_alive(world, START_CELLS[i][COORD_X], START_CELLS[i][COORD_Y]);
+    for (y = 0; y < HEIGHT; y++)
+        for (x = 0; x < TERRITORY_WIDTH; x++)
+            world[y][WIDTH - 1 - x] = world[y][x];
+}
+
+int count_alive_neighbors(int world[HEIGHT][WIDTH], int x, int y) {
+    int dx, dy, count = 0;
+    for (dy = -NEIGHBOR_DISTANCE; dy <= NEIGHBOR_DISTANCE; dy++)
+        for (dx = -NEIGHBOR_DISTANCE; dx <= NEIGHBOR_DISTANCE; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            if (cell_cur_state(world, x + dx, y + dy)) count++;
+        }
+    return count;
+}
+
+/* Stocke l'etat suivant dans les dizaines, l'etat courant reste dans les unites. */
+void cell_compute_next_state(int world[HEIGHT][WIDTH], int x, int y) {
+    int neighbors = count_alive_neighbors(world, x, y);
+    int alive = cell_cur_state(world, x, y);
+    int next = neighbors == BIRTH
+            || (alive && neighbors >= SURVIVAL_MIN && neighbors <= SURVIVAL_MAX);
+    world[y][x] = alive + BASE * next;
+}
+
+void next_generation(int world[HEIGHT][WIDTH]) {
+    int x, y;
+    for (y = 0; y < HEIGHT; y++)
+        for (x = 0; x < WIDTH; x++) cell_compute_next_state(world, x, y);
+    for (y = 0; y < HEIGHT; y++)
+        for (x = 0; x < WIDTH; x++) world[y][x] = cell_next_state(world, x, y);
+}
+
+/* Nombre de cellules vivantes dans le territoire d'un joueur. */
+int score(int world[HEIGHT][WIDTH], int player) {
+    int x, y, total = 0;
+    int start = (player - FIRST_PLAYER) * TERRITORY_WIDTH;
+    for (y = 0; y < HEIGHT; y++)
+        for (x = start; x < start + TERRITORY_WIDTH; x++)
+            total += cell_cur_state(world, x, y);
+    return total;
+}
+
+/* Renvoie le numero du gagnant, ou NO_WINNER en cas d'egalite en tete. */
+int get_winner(int world[HEIGHT][WIDTH]) {
+    int player, current;
+    int winner = NO_WINNER, best = NO_SCORE;
+    for (player = FIRST_PLAYER; player < FIRST_PLAYER + PLAYERS; player++) {
+        current = score(world, player);
+        if (current > best) {
+            best = current;
+            winner = player;
+        } else if (current == best) {
+            winner = NO_WINNER;
+        }
+    }
+    return winner;
+}
+
+/* Distance (valeur absolue de la difference) entre deux coordonnees. */
+int distance(int a, int b) {
+    if (a > b) return a - b;
+    return b - a;
+}
+
+int can_move(int world[HEIGHT][WIDTH], int x, int y, int nx, int ny) {
+    return cell_cur_state(world, x, y)
+        && in_bounds(nx, ny)
+        && !cell_cur_state(world, nx, ny)
+        && distance(x, nx) <= MOVE_DISTANCE
+        && distance(y, ny) <= MOVE_DISTANCE;
+}
+
+/* Applique l'action si elle est valide. Aucune saisie ni affichage ici. */
+int apply_action(int world[HEIGHT][WIDTH], int action, int x, int y, int nx, int ny) {
+    if (action == PASS) return VALID;
+    if (!in_bounds(x, y)) return INVALID;
+    if (action == ADD && !cell_cur_state(world, x, y)) {
+        world[y][x] = ALIVE;
+        return VALID;
+    }
+    if (action == REMOVE && cell_cur_state(world, x, y)) {
+        world[y][x] = DEAD;
+        return VALID;
+    }
+    if (action == MOVE && can_move(world, x, y, nx, ny)) {
+        world[y][x] = DEAD;
+        world[ny][nx] = ALIVE;
+        return VALID;
+    }
+    return INVALID;
+}
+
+/* =====================================================================
+ *                         AFFICHAGE
+ * ===================================================================== */
+
+void display_world(int world[HEIGHT][WIDTH]) {
+    int x, y;
+    printf("       Territoire J1                 Territoire J2\n    ");
+    for (x = 0; x < WIDTH; x++) {
+        if (x == TERRITORY_WIDTH) printf("| ");
+        printf("%2d ", x + DISPLAY_OFFSET);
+    }
+    printf("\n");
+    for (y = 0; y < HEIGHT; y++) {
+        printf("%2d  ", y + DISPLAY_OFFSET);
+        for (x = 0; x < WIDTH; x++) {
+            if (x == TERRITORY_WIDTH) printf("| ");
+            printf(" %c ", cell_cur_state(world, x, y) ? CHAR_ALIVE : CHAR_DEAD);
+        }
+        printf("\n");
+    }
+}
+
+void display_scores(int world[HEIGHT][WIDTH]) {
+    int player;
+    for (player = FIRST_PLAYER; player < FIRST_PLAYER + PLAYERS; player++)
+        printf(" | J%d : %d", player, score(world, player));
+    printf("\n");
+}
+
+void display_result(int world[HEIGHT][WIDTH]) {
+    int winner = get_winner(world);
+    display_world(world);
+    printf("Scores finaux");
+    display_scores(world);
+    if (winner == NO_WINNER) printf("Match nul !\n");
+    else printf("Joueur %d gagne !\n", winner);
+}
+
 
 
