@@ -218,5 +218,100 @@ void display_result(int world[HEIGHT][WIDTH]) {
     else printf("Joueur %d gagne !\n", winner);
 }
 
+/* =====================================================================
+ *                         SAISIE
+ * ===================================================================== */
+
+/* Lit une ligne et la convertit en entier dans [min, max], sans scanf.
+ * Redemande tant que la saisie est invalide. END_OF_INPUT si fin de saisie. */
+int read_number(int min, int max) {
+    char line[INPUT_SIZE];
+    int i, c, length, value, valid;
+    while (1) {
+        length = 0; valid = 1; value = 0;
+        while ((c = getchar()) != '\n' && c != EOF) {
+            if (length < INPUT_SIZE - 1) line[length++] = c;
+            else valid = 0;
+        }
+        if (c == EOF && length == 0) return END_OF_INPUT;
+        if (length == 0) valid = 0;
+        for (i = 0; i < length && valid; i++) {
+            if (line[i] < CHAR_ZERO || line[i] > CHAR_NINE) valid = 0;
+            else {
+                value = value * BASE + line[i] - CHAR_ZERO;
+                if (value > max) valid = 0;
+            }
+        }
+        if (valid && value >= min && value <= max) return value;
+        printf("Entrez un entier entre %d et %d : ", min, max);
+    }
+}
+
+/* Demande l'action puis les coordonnees utiles (converties en indices 0-based
+ * dans coords). Renvoie l'action choisie, ou QUIT si le joueur arrete. */
+int read_action(int player, int coords[COORDS_MOVE]) {
+    char labels[COORDS_MOVE][LABEL_SIZE] = {
+        "Colonne", "Ligne", "Colonne destination", "Ligne destination"
+    };
+    int limits[COORDS_MOVE] = {WIDTH, HEIGHT, WIDTH, HEIGHT};
+    int action, i, count, value;
+
+    printf("\nJoueur %d : %d Ajouter | %d Retirer | %d Deplacer | %d Passer | %d Quitter\nChoix : ",
+           player, ADD, REMOVE, MOVE, PASS, QUIT);
+    action = read_number(QUIT, PASS);
+    if (action <= QUIT) return QUIT;
+    if (action == PASS) return PASS;
+
+    count = (action == MOVE) ? COORDS_MOVE : COORDS_SIMPLE;
+    for (i = 0; i < count; i++) {
+        printf("%s (%d-%d) : ", labels[i], DISPLAY_OFFSET, limits[i]);
+        value = read_number(DISPLAY_OFFSET, limits[i]);
+        if (value == END_OF_INPUT) return QUIT;
+        coords[i] = value - DISPLAY_OFFSET;
+    }
+    return action;
+}
+
+/* Fait jouer un joueur jusqu'a une action valide. Renvoie VALID, ou INVALID
+ * si le joueur quitte (la partie s'arrete alors). */
+int player_turn(int world[HEIGHT][WIDTH], int player) {
+    int coords[COORDS_MOVE] = {ORIGIN};
+    int action, played;
+    do {
+        action = read_action(player, coords);
+        if (action == QUIT) return INVALID;
+        played = apply_action(world, action, coords[X_FROM], coords[Y_FROM],
+                              coords[X_TO], coords[Y_TO]);
+        if (!played) printf("Action impossible. Reessayez sans perdre votre tour.\n");
+    } while (!played);
+    return VALID;
+}
+
+/* =====================================================================
+ *                         PROGRAMME PRINCIPAL
+ * ===================================================================== */
+
+int main(void) {
+    int world[HEIGHT][WIDTH] = {DEAD};
+    int turn, player;
+
+    initialize_world(world);
+    printf("CONWAY SURVIVAL - %c vivante, %c morte\n%d tours par joueur. Toute la grille est accessible.\n",
+           CHAR_ALIVE, CHAR_DEAD, TURNS_PER_PLAYER);
+    for (turn = 0; turn < TOTAL_TURNS; turn++) {
+        player = turn % PLAYERS + FIRST_PLAYER;
+        printf("\nGeneration %d", turn);
+        display_scores(world);
+        display_world(world);
+        if (!player_turn(world, player)) {
+            printf("Partie interrompue.\n");
+            return 0;
+        }
+        next_generation(world);
+    }
+    display_result(world);
+    return 0;
+}
+
 
 
