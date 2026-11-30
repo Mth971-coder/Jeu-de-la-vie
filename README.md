@@ -1,3 +1,7 @@
+https://drive.google.com/drive/folders/1YFEvrCR1voU7nWt6mky0uRptQELnXPhH?usp=sharing
+
+
+
 Conway Survival
 
 Une variante en tour par tour et à deux joueurs du jeu de la vie de Conway. Chaque joueur possède une moitié de la grille. À chaque tour, il agit sur la grille (ajouter, retirer ou déplacer une cellule), puis la grille évolue d'une génération selon les règles de Conway. Gagne celui qui a le plus de cellules vivantes dans son territoire à la fin de la partie.
